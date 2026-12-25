@@ -1,5 +1,5 @@
 {
-  "name": "PHone Home • THo EDITION 2.8K",
+  "name": "PHone Home \u2022 THo EDITION 2.8K",
   "short_name": "PHone Home",
   "display": "standalone",
   "background_color": "#0A0A0F",
@@ -7,10 +7,11 @@
   "start_url": "./",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     }
-  ]
+  ],
+  "scope": "./"
 }
