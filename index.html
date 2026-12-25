@@ -8,7 +8,6 @@
 <meta name="apple-mobile-web-app-title" content="PHone Home">
 <meta name="theme-color" content="#D2042D">
 <link rel="manifest" href="./manifest.json">
-<link rel="apple-touch-icon" href="./icon.svg">
 <title>PHone Home • THo EDITION 2.8K</title>
 <style>
   *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}
@@ -26,8 +25,12 @@
   #log{max-height:130px;overflow:auto;background:rgba(10,10,16,.84);border:1px solid #2A2D3E;border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px}
   .m{font-size:12px;background:#1A1C2A;border-left:3px solid #D2042D;border-radius:8px;padding:4px 7px}
 </style>
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
 </head>
 <body>
+  <img src="./icon.png" alt="THo PHone Home 2.8K" style="width:96px;height:96px;display:block;margin:12px auto;object-fit:contain;">
+
   <video id="remoteV" autoplay playsinline></video>
   <video id="localV" autoplay playsinline muted></video>
   <div id="badge">PHone Home</div>
