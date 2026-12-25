@@ -1,0 +1,16 @@
+{
+  "name": "PHone Home • THo EDITION 2.8K",
+  "short_name": "PHone Home",
+  "display": "standalone",
+  "background_color": "#0A0A0F",
+  "theme_color": "#D2042D",
+  "start_url": "./",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

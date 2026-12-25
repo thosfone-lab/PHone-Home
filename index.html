@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PHone Home">
+<meta name="theme-color" content="#D2042D">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>PHone Home • THo EDITION 2.8K</title>
+<style>
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#06060A;color:#fff;overflow:hidden}
+  #remoteV{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#08080F}
+  #localV{position:absolute;top:14px;right:12px;width:104px;height:146px;border-radius:16px;border:2px solid #D2042D;object-fit:cover;background:#131320;z-index:4;transform:scaleX(-1)}
+  #badge{position:absolute;top:14px;left:12px;background:rgba(10,10,16,.78);border:1px solid #D2042D;border-radius:999px;padding:6px 11px;font-size:11px;font-weight:700;z-index:4}
+  #dock{position:absolute;left:8px;right:8px;bottom:10px;display:flex;flex-direction:column;gap:7px;z-index:6}
+  .row{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto}
+  input,button{border-radius:12px;border:1px solid #D2042D;background:rgba(18,18,30,.92);color:#fff;padding:8px 10px;font-size:12px;font-weight:700}
+  button{flex:1;white-space:nowrap;cursor:pointer}
+  button.primary{background:#D2042D}
+  .chip{flex:0 0 auto;padding:6px 10px;font-size:11px}
+  .chip.active{background:#D2042D}
+  #log{max-height:130px;overflow:auto;background:rgba(10,10,16,.84);border:1px solid #2A2D3E;border-radius:12px;padding:6px;display:flex;flex-direction:column;gap:4px}
+  .m{font-size:12px;background:#1A1C2A;border-left:3px solid #D2042D;border-radius:8px;padding:4px 7px}
+</style>
+</head>
+<body>
+  <video id="remoteV" autoplay playsinline></video>
+  <video id="localV" autoplay playsinline muted></video>
+  <div id="badge">PHone Home</div>
+  <div id="dock">
+    <div id="log"></div>
+    <div class="row">
+      <input id="name" placeholder="Your name" value="Guest" style="flex:1;min-width:90px">
+      <input id="room" placeholder="Room code" style="flex:1;min-width:110px">
+    </div>
+    <div class="row">
+      <button class="chip" data-f="none">Clean</button>
+      <button class="chip active" data-f="codered">CodeRed</button>
+      <button class="chip" data-f="noir">Noir</button>
+      <button class="chip" data-f="neon">Neon</button>
+      <button class="chip" data-f="vhs">VHS</button>
+      <button class="chip" data-f="thermal">Thermal</button>
+    </div>
+    <div class="row">
+      <button class="primary" onclick="startCall(true)">Video</button>
+      <button class="primary" onclick="startCall(false)">Voice</button>
+      <button onclick="hangup()">End</button>
+    </div>
+    <div class="row">
+      <input id="msg" placeholder="Message room..." style="flex:1" onkeydown="if(event.key==='Enter')sendMsg()">
+      <button class="primary" style="flex:0 0 auto" onclick="sendMsg()">Send</button>
+    </div>
+  </div>
+<script>
+const RELAY = "https://ntfy.sh";
+const qs = new URLSearchParams(location.search);
+const roomInput = document.getElementById("room");
+roomInput.value = (qs.get("room") || "tho28k-main").replace(/[^A-Za-z0-9_-]/g, "");
+const me = Math.random().toString(36).slice(2, 7);
+const seen = new Set();
+let pc = null, localStream = null, es = null;
+
+const FILTERS = {
+  none: "none",
+  codered: "contrast(1.22) saturate(1.45) sepia(0.28) hue-rotate(-28deg)",
+  noir: "grayscale(1) contrast(1.45)",
+  neon: "saturate(2.2) contrast(1.2) hue-rotate(155deg)",
+  vhs: "sepia(0.45) contrast(1.12) brightness(1.06)",
+  thermal: "invert(0.88) hue-rotate(185deg) saturate(2.4)"
+};
+document.querySelectorAll(".chip").forEach(btn => {
+  btn.onclick = () => {
+    document.getElementById("localV").style.filter = FILTERS[btn.dataset.f] || "none";
+    document.querySelectorAll(".chip").forEach(b => b.classList.toggle("active", b === btn));
+  };
+});
+document.getElementById("localV").style.filter = FILTERS.codered;
+
+function roomTopic() {
+  return (roomInput.value.trim() || "tho28k-main").replace(/[^A-Za-z0-9_-]/g, "");
+}
+async function publish(kind, payload) {
+  const who = (document.getElementById("name").value.trim() || "Guest") + "#" + me;
+  const pkt = JSON.stringify({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 6), kind, sender: who, payload });
+  await fetch(RELAY + "/" + roomTopic(), { method: "POST", body: pkt });
+}
+function addLine(who, text) {
+  const el = document.createElement("div");
+  el.className = "m";
+  el.textContent = who + ": " + text;
+  const log = document.getElementById("log");
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+}
+async function sendMsg() {
+  const inp = document.getElementById("msg");
+  const v = inp.value.trim();
+  if (!v) return;
+  inp.value = "";
+  await publish("text", v);
+}
+async function ensurePeer(withVideo) {
+  if (!localStream) {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: "user" } : false });
+    document.getElementById("localV").srcObject = localStream;
+  }
+  if (pc) return pc;
+  pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: "stun:google.com" },
+      { urls: "stun:google.com" }
+    ]
+  });
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+  pc.ontrack = e => {
+    document.getElementById("remoteV").srcObject = e.streams[0];
+    document.getElementById("badge").textContent = "Connected • " + roomTopic();
+  };
+  pc.onicecandidate = e => {
+    if (e.candidate) publish("ice", JSON.stringify(e.candidate));
+  };
+  return pc;
+}
+async function startCall(withVideo) {
+  const p = await ensurePeer(withVideo);
+  const offer = await p.createOffer();
+  await p.setLocalDescription(offer);
+  await publish("offer", JSON.stringify({ sdp: offer, video: withVideo }));
+  document.getElementById("badge").textContent = "Calling • " + roomTopic();
+}
+function hangup() {
+  if (pc) { pc.close(); pc = null; }
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  document.getElementById("badge").textContent = "Room • " + roomTopic();
+  publish("hangup", "ended");
+}
+function connect() {
+  if (es) es.close();
+  document.getElementById("badge").textContent = "Room • " + roomTopic();
+  es = new EventSource(RELAY + "/" + roomTopic() + "/sse");
+  es.onmessage = async ev => {
+    try {
+      const outer = JSON.parse(ev.data);
+      const pkt = JSON.parse(outer.message || "{}");
+      if (!pkt.id || seen.has(pkt.id)) return;
+      seen.add(pkt.id);
+      const mine = (pkt.sender || "").endsWith("#" + me);
+      const who = (pkt.sender || "Peer").split("#")[0];
+      if (pkt.kind === "text") addLine(who, pkt.payload);
+      else if (!mine && pkt.kind === "offer") {
+        const d = JSON.parse(pkt.payload);
+        const p = await ensurePeer(!!d.video);
+        await p.setRemoteDescription(new RTCSessionDescription(d.sdp));
+        const ans = await p.createAnswer();
+        await p.setLocalDescription(ans);
+        await publish("answer", JSON.stringify(ans));
+      } else if (!mine && pkt.kind === "answer" && pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(JSON.parse(pkt.payload)));
+      } else if (!mine && pkt.kind === "ice" && pc) {
+        await pc.addIceCandidate(new RTCIceCandidate(JSON.parse(pkt.payload)));
+      } else if (!mine && pkt.kind === "hangup") {
+        if (pc) { pc.close(); pc = null; }
+        document.getElementById("badge").textContent = "Ended • " + roomTopic();
+      }
+    } catch (_) {}
+  };
+}
+roomInput.addEventListener("change", connect);
+connect();
+</script>
+</body>
+</html>
